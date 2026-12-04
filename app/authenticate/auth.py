@@ -8,6 +8,39 @@ from passlib.context import CryptContext
 from ..database import get_db
 from ..import models
 from .email_service import generate_otp, send_otp_email
+from .otp import resend_otp as resend_otp_service
+from .schemas import ResendOTPRequest, ResendOTPResponse
+from .status_codes import (
+    REGISTER_SUCCESS,
+    REGISTER_BAD_REQUEST,
+    REGISTER_EMAIL_SEND_FAILED,
+
+    LOGIN_SUCCESS,
+    LOGIN_UNAUTHORIZED,
+    LOGIN_FORBIDDEN,
+
+    OTP_VERIFY_SUCCESS,
+    OTP_RESEND_SUCCESS,
+    OTP_USER_NOT_FOUND,
+    OTP_BAD_REQUEST,
+
+    MSG_REGISTER_SUCCESS,
+    MSG_EMAIL_ALREADY_REGISTERED,
+    MSG_REGISTER_EMAIL_FAILED,
+    MSG_PASSWORD_MISMATCH,
+
+    MSG_LOGIN_SUCCESS,
+    MSG_INVALID_CREDENTIALS,
+    MSG_ACCOUNT_DISABLED,
+    MSG_EMAIL_NOT_VERIFIED,
+
+    MSG_OTP_USER_NOT_FOUND,
+    MSG_OTP_NO_ACTIVE,
+    MSG_OTP_EXPIRED,
+    MSG_OTP_INVALID,
+    MSG_OTP_MAX_ATTEMPTS,
+    MSG_OTP_VERIFIED
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 pwd_context = CryptContext(
@@ -29,7 +62,7 @@ class RegisterRequest(BaseModel):
     @model_validator(mode="after")
     def check_passwords_match(self):
         if self.password != self.confirm_password:
-            raise ValueError("Password and confirm_password do not match")
+            raise ValueError(MSG_PASSWORD_MISMATCH)
         return self
 
 
@@ -51,15 +84,17 @@ def verify_value(plain_text: str, hashed_text: str) -> bool:
     return pwd_context.verify(plain_text, hashed_text)
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED)
+@router.post("/register", status_code=REGISTER_SUCCESS)
 async def register_user(payload: RegisterRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(models.AuthUser).filter(models.AuthUser.email == payload.email)
     )
     existing_auth = result.scalar_one_or_none()
     if existing_auth:
-        raise HTTPException(status_code=400, detail="Email already registered")
-
+        raise HTTPException(
+        status_code=REGISTER_BAD_REQUEST,
+        detail=MSG_EMAIL_ALREADY_REGISTERED
+    )
     # 1. Create profile in users table
     new_user = models.User(
         name=payload.name,
@@ -83,7 +118,7 @@ async def register_user(payload: RegisterRequest, db: AsyncSession = Depends(get
     otp_record = models.EmailOTP(
         auth_user_id=new_auth_user.id,
         otp_hash=hash_value(otp),
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5)
     )
     db.add(otp_record)
     await db.commit()
@@ -92,25 +127,25 @@ async def register_user(payload: RegisterRequest, db: AsyncSession = Depends(get
     email_sent = send_otp_email(payload.email, otp)
     if not email_sent:
         raise HTTPException(
-            status_code=500,
-            detail="User created, but failed to send OTP email"
+            status_code=REGISTER_EMAIL_SEND_FAILED,
+            detail=MSG_REGISTER_EMAIL_FAILED
         )
 
     return {
-        "message": "Registration successful. OTP sent to email.",
+        "message": MSG_REGISTER_SUCCESS,
         "user_id": str(new_user.id),
         "auth_user_id": str(new_auth_user.id)
     }
 
 
-@router.post("/verify-otp")
+@router.post("/verify-otp", status_code=OTP_VERIFY_SUCCESS)
 async def verify_otp(payload: VerifyOTPRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(models.AuthUser).filter(models.AuthUser.email == payload.email)
     )
     auth_user = result.scalar_one_or_none()
     if not auth_user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=OTP_USER_NOT_FOUND, detail=MSG_OTP_USER_NOT_FOUND)
 
     otp_result = await db.execute(
         select(models.EmailOTP)
@@ -123,27 +158,41 @@ async def verify_otp(payload: VerifyOTPRequest, db: AsyncSession = Depends(get_d
     otp_record = otp_result.scalars().first()
 
     if not otp_record:
-        raise HTTPException(status_code=400, detail="No active OTP found")
+        raise HTTPException(status_code=OTP_BAD_REQUEST, detail=MSG_OTP_NO_ACTIVE)
 
     if otp_record.expires_at < datetime.now(timezone.utc):
-        raise HTTPException(status_code=400, detail="OTP has expired")
+        raise HTTPException(status_code=OTP_BAD_REQUEST, detail=MSG_OTP_EXPIRED)
 
     if otp_record.attempt_count >= 5:
-        raise HTTPException(status_code=400, detail="Maximum OTP attempts exceeded")
+        raise HTTPException(status_code=OTP_BAD_REQUEST, detail=MSG_OTP_MAX_ATTEMPTS)
 
     if not verify_value(payload.otp, otp_record.otp_hash):
         otp_record.attempt_count += 1
         await db.commit()
-        raise HTTPException(status_code=400, detail="Invalid OTP")
+        raise HTTPException(status_code=OTP_BAD_REQUEST, detail=MSG_OTP_INVALID)
 
     otp_record.is_used = True
     auth_user.is_verified = True
     await db.commit()
 
-    return {"message": "Email verified successfully"}
+    return {"message": MSG_OTP_VERIFIED}
 
 
-@router.post("/login")
+@router.post(
+    "/resend-otp",
+    status_code=OTP_RESEND_SUCCESS,
+    response_model=ResendOTPResponse
+)
+async def resend_otp_endpoint(
+    payload: ResendOTPRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    return await resend_otp_service(
+        email=payload.email,
+        db=db
+    )
+
+@router.post("/login", status_code=LOGIN_SUCCESS)
 async def login_user(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(models.AuthUser).filter(models.AuthUser.email == payload.email)
@@ -152,18 +201,18 @@ async def login_user(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
 
     if not auth_user or not verify_value(payload.password, auth_user.password_hash):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password"
+            status_code=LOGIN_UNAUTHORIZED,
+            detail=MSG_INVALID_CREDENTIALS
         )
 
     if not auth_user.is_active:
-        raise HTTPException(status_code=403, detail="Account is disabled")
+        raise HTTPException(status_code=LOGIN_FORBIDDEN, detail=MSG_ACCOUNT_DISABLED)
 
     if not auth_user.is_verified:
-        raise HTTPException(status_code=403, detail="Please verify your email OTP first")
+        raise HTTPException(status_code=LOGIN_FORBIDDEN, detail=MSG_EMAIL_NOT_VERIFIED)
 
     return {
-        "message": "Login successful",
+        "message": MSG_LOGIN_SUCCESS,
         "user_id": str(auth_user.user_id),
         "email": auth_user.email
     }
