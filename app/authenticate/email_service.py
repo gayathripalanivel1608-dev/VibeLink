@@ -1,4 +1,5 @@
 import os
+import secrets
 import smtplib
 import random
 from email.mime.text import MIMEText
@@ -15,7 +16,10 @@ FROM_EMAIL = os.getenv("FROM_EMAIL", SMTP_USER)
 
 
 def generate_otp(length: int = 6) -> str:
-    return "".join(str(random.randint(0, 9)) for _ in range(length))
+    return "".join(
+        str(secrets.randbelow(10))
+        for _ in range(length)
+    )
 
 
 def create_otp_email_template(recipient_email: str, otp: str) -> MIMEMultipart:
@@ -24,14 +28,14 @@ def create_otp_email_template(recipient_email: str, otp: str) -> MIMEMultipart:
     message["From"] = FROM_EMAIL
     message["To"] = recipient_email
 
-    text_body = f"Your VibeLink verification code is: {otp}. It expires in 10 minutes."
+    text_body = f"Your VibeLink verification code is: {otp}. It expires in 5 minutes."
     html_body = f"""
     <html>
       <body style="font-family: Arial, sans-serif; line-height: 1.6;">
         <h2>VibeLink Verification</h2>
         <p>Use the following One-Time Password (OTP) to complete your verification:</p>
         <h1 style="letter-spacing: 4px; color: #2b6cb0;">{otp}</h1>
-        <p>This code is valid for 10 minutes. Do not share it with anyone.</p>
+        <p>This code is valid for 5 minutes. Do not share it with anyone.</p>
       </body>
     </html>
     """

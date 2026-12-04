@@ -24,7 +24,7 @@ from .status_codes import (
 )
 
 # OTP rules
-OTP_EXPIRY_MINUTES = 10
+OTP_EXPIRY_MINUTES = 5
 MAX_OTP_ATTEMPTS = 5
 
 # Resend cooldown from .env

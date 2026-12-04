@@ -118,7 +118,7 @@ async def register_user(payload: RegisterRequest, db: AsyncSession = Depends(get
     otp_record = models.EmailOTP(
         auth_user_id=new_auth_user.id,
         otp_hash=hash_value(otp),
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5)
     )
     db.add(otp_record)
     await db.commit()
