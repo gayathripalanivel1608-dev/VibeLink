@@ -19,9 +19,7 @@ from sqlalchemy.dialects.postgresql import UUID, JSONB
 from .database import Base
 
 
-# ========================================
-# TABLE 1: USERS
-# ========================================
+#user table
 
 class User(Base):
 
@@ -57,9 +55,7 @@ class User(Base):
     )
 
 
-# ========================================
-# TABLE 2: AUTH USERS
-# ========================================
+#Auth_user table 
 
 class AuthUser(Base):
 
@@ -108,9 +104,9 @@ class AuthUser(Base):
     )
 
 
-# ========================================
-# TABLE 3: EMAIL OTP
-# ========================================
+
+# EMAIL OTP
+
 
 class EmailOTP(Base):
 
@@ -165,9 +161,7 @@ class EmailOTP(Base):
     )
 
 
-# ========================================
-# TABLE 4: TOKENS
-# ========================================
+#token Table
 
 class Token(Base):
 
