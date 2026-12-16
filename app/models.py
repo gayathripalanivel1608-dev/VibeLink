@@ -130,6 +130,14 @@ class EmailOTP(Base):
         nullable=False
     )
 
+        # New field for email verify
+    purpose = Column(
+        String(30),
+        nullable=False,
+        server_default=text("'email_verification'")
+    )
+
+
     expires_at = Column(
         DateTime(timezone=True),
         nullable=False
@@ -158,6 +166,13 @@ class EmailOTP(Base):
             "attempt_count >= 0",
             name="check_otp_attempt_count"
         ),
+
+         CheckConstraint(
+            "purpose IN ('email_verification', 'password_reset')",
+            name="check_otp_purpose"
+        ),
+
+
     )
 
 

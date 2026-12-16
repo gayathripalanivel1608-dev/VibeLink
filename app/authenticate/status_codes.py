@@ -20,6 +20,15 @@ OTP_BAD_REQUEST = status.HTTP_400_BAD_REQUEST
 OTP_RESEND_TOO_MANY_REQUESTS = status.HTTP_429_TOO_MANY_REQUESTS
 OTP_EMAIL_SEND_FAILED = status.HTTP_500_INTERNAL_SERVER_ERROR
 
+#forgot password OTP status code
+FORGOT_PASSWORD_SUCCESS = status.HTTP_200_OK
+FORGOT_PASSWORD_BAD_REQUEST = status.HTTP_400_BAD_REQUEST
+FORGOT_PASSWORD_TOO_MANY_REQUESTS = status.HTTP_429_TOO_MANY_REQUESTS
+
+#reset password OTP status code
+RESET_PASSWORD_SUCCESS = 200
+RESET_PASSWORD_BAD_REQUEST = 400
+
 
 # REGISTER MESSAGES
 MSG_REGISTER_SUCCESS = "Registration successful. OTP sent to email."
@@ -63,3 +72,46 @@ MSG_OTP_VERIFIED = "Email verified successfully"
 MSG_OTP_RESEND_SUCCESS = "New OTP sent successfully"
 
 MSG_OTP_EMAIL_SEND_FAILED = "Failed to send OTP email"
+
+
+
+#tokens
+MSG_TOKEN_REFRESHTOKEN_EXPIRED  = "Invalid or expired refresh token"
+
+MSG_USER_ACCOUNT_MISSING  = "User account is unavailable"
+
+MSG_REFRESHTOKEN_SUCCESS  = "Tokens refreshed successfully"
+
+# Refresh Token Messages
+
+MSG_TOKEN_REFRESHTOKEN_EXPIRED =  "Invalid or expired refresh token"
+
+
+USER_ACCOUNT_MISSING =  "User account is unavailable"
+
+
+MSG_REFRESHTOKEN_SUCCESS = "Token refreshed successfully"
+
+
+# Logout Message
+
+MSG_LOGOUT_SUCCESS = "Logout successful"
+
+
+#LOGOUT
+MSG_LOGOUT_SUCCESS = "Logout successful"
+
+
+# FORGOT PASSWORD
+
+MSG_FORGOT_PASSWORD_SUCCESS =  "If the account exists, a password reset OTP will be sent."
+
+MSG_FORGOT_PASSWORD_COOLDOWN = "Please wait 60 seconds before requesting another OTP."
+
+
+# RESET PASSWORD
+MSG_RESET_PASSWORD_SUCCESS =  "Password reset successfully. Please login with your new password."
+
+MSG_RESET_OTP_INVALID ="Invalid or expired password reset OTP."
+
+MSG_RESET_OTP_MAX_ATTEMPTS = "Maximum OTP attempts reached. Request a new OTP."
