@@ -2,7 +2,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select,update
 from sqlalchemy.ext.asyncio import AsyncSession
 from passlib.context import CryptContext
 
@@ -21,6 +21,9 @@ from .status_codes import (
     MSG_OTP_RESEND_COOLDOWN,
     MSG_OTP_RESEND_SUCCESS,
     MSG_OTP_EMAIL_SEND_FAILED
+
+
+
 )
 
 # OTP rules
@@ -46,7 +49,7 @@ async def resend_otp(email: str, db: AsyncSession):
     result = await db.execute(
         select(models.AuthUser).where(
             models.AuthUser.email == email
-        )
+        ) .with_for_update()
     )
 
     #Retrieve the matching user, or None if the email is not registered
@@ -70,7 +73,9 @@ async def resend_otp(email: str, db: AsyncSession):
     result = await db.execute(
         select(models.EmailOTP)
         .where(
-            models.EmailOTP.auth_user_id == auth_user.id
+            models.EmailOTP.auth_user_id == auth_user.id,
+            models.EmailOTP.purpose == "email_verification"
+
         )
         .order_by(models.EmailOTP.created_at.desc())
         .limit(1)
@@ -123,6 +128,7 @@ async def resend_otp(email: str, db: AsyncSession):
     new_otp_record = models.EmailOTP(
         auth_user_id=auth_user.id,
         otp_hash=pwd_context.hash(otp),
+        purpose="email_verification",
         expires_at=now + timedelta(
             minutes=OTP_EXPIRY_MINUTES
         ),
