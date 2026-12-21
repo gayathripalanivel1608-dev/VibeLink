@@ -11,6 +11,7 @@ from fastapi import Security
 from sqlalchemy import select, update
 from starlette.concurrency import run_in_threadpool
 from .schemas import (
+    ProfileFieldsBase, 
     ResendOTPRequest,
     ResendOTPResponse,
     ForgotPasswordRequest,
@@ -84,7 +85,7 @@ bearer_scheme = HTTPBearer()
 
 
 
-class RegisterRequest(BaseModel):
+class RegisterRequest(ProfileFieldsBase):
     name: str
     email: EmailStr
     password: str
@@ -169,7 +170,9 @@ async def register_user(payload: RegisterRequest, db: AsyncSession = Depends(get
     new_user = models.User(
         name=payload.name,
         location=payload.location,
-        interests=payload.interests
+        interests=payload.interests,
+        latitude=payload.latitude,        # latitude
+        longitude=payload.longitude       # longitude
     )
     db.add(new_user)
     await db.flush()
@@ -649,7 +652,9 @@ async def get_user_profile(
         "name": user.name,
         "email": current_user.email,
         "location": user.location,
-        "interests": user.interests
+        "interests": user.interests,
+        "latitude": user.latitude,        # NEW
+        "longitude": user.longitude       # NEW
     }
 
 
@@ -717,5 +722,7 @@ async def update_user_profile(
         "name": user.name,
         "email": current_user.email,
         "location": user.location,
-        "interests": user.interests
+        "interests": user.interests,
+        "latitude": user.latitude,        # NEW
+        "longitude": user.longitude       # NEW
     }
