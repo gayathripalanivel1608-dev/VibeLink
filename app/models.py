@@ -7,6 +7,8 @@ from sqlalchemy import (
     Text,
     Boolean,
     Integer,
+    Float,
+    Index,
     DateTime,
     ForeignKey,
     CheckConstraint,
@@ -41,6 +43,15 @@ class User(Base):
         server_default=text("'[]'::jsonb")
     )
 
+    subscription = Column(
+        String(10),
+        nullable=False,
+        server_default=text("'general'")
+    )
+
+    latitude = Column(Float(53), nullable=True)    # Float(53) = DOUBLE PRECISION
+    longitude = Column(Float(53), nullable=True)
+    
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -54,6 +65,13 @@ class User(Base):
         nullable=False
     )
 
+    __table_args__ = (
+        CheckConstraint("subscription IN ('general','premium')", name="users_subscription_check"),
+        CheckConstraint("latitude BETWEEN -90 AND 90", name="users_latitude_check"),
+        CheckConstraint("longitude BETWEEN -180 AND 180", name="users_longitude_check"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="users_coordinates_pair_check"),
+        Index("ix_users_interests_gin", "interests", postgresql_using="gin"),
+    )
 
 #Auth_user table 
 

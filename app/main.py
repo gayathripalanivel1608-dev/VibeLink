@@ -4,6 +4,7 @@ from fastapi import FastAPI, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from .authenticate.auth import router as auth_router
+from .search.search_routes import router as search_router    
 from .database import Base, engine, get_db
 from . import models
 
@@ -28,7 +29,7 @@ app = FastAPI(
 
 # Register routers AFTER app is created
 app.include_router(auth_router)
-
+app.include_router(search_router)      #Module 2 (search + /subscription/me)
 
 @app.get("/")
 async def home():
