@@ -13,6 +13,19 @@ from .search_constants import (
 )
 from .search_schemas import InterestOptionsResponse
 
+from fastapi import Query
+
+from .location_search import search_by_location
+from .interest_filters import search_by_interests
+
+from .search_schemas import (
+    SearchResponse,
+    check_location_or_coordinates,
+    clean_interest_filter,
+    resolve_page_size,
+)
+
+
 
 router = APIRouter(tags=["Search"])
 
@@ -62,5 +75,85 @@ async def require_premium(
 @router.get("/search/options", response_model=InterestOptionsResponse)
 async def get_interest_options():
     return {"interests": ALLOWED_INTERESTS}
+
+
+
+# =====================================================
+# LOCATION SEARCH API
+# =====================================================
+
+@router.get(
+    "/search/users/location",
+    response_model=SearchResponse,
+)
+async def location_search(
+    location: str | None = Query(default=None),
+    latitude: float | None = Query(default=None),
+    longitude: float | None = Query(default=None),#search?location = "chennai",#search/lat =52,long=20 
+    page: int = Query(default=1, ge=1),
+    page_size: int | None = Query(default=None),
+    user: models.User = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+
+    location, latitude, longitude = (
+        check_location_or_coordinates(
+            location,
+            latitude,
+            longitude,
+            required=True,
+        )
+    )
+
+    page_size = resolve_page_size(
+        page_size,
+        user.subscription,
+    )
+
+    return await search_by_location(
+        db=db,
+        current_user_id=user.id,
+        location=location,
+        latitude=latitude,
+        longitude=longitude,
+        page=page,
+        page_size=page_size,
+    )
+
+# =====================================================
+# INTEREST SEARCH API
+# =====================================================
+
+@router.get(
+    "/search/users/interests",
+    response_model=SearchResponse,
+)
+async def interest_search(
+    interests: list[str] | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int | None = Query(default=None),
+    user: models.User = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+
+    interests = clean_interest_filter(
+        interests,
+        user.subscription,
+        required=True,
+    )
+
+    page_size = resolve_page_size(
+        page_size,
+        user.subscription,
+    )
+
+    return await search_by_interests(
+        db=db,
+        current_user_id=user.id,
+        interests=interests,
+        page=page,
+        page_size=page_size,
+    )
+
 
 

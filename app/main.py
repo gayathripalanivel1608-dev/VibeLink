@@ -8,6 +8,8 @@ from .search.search_routes import router as search_router
 from .database import Base, engine, get_db
 from . import models
 
+from .search.subscription import router as subscription_router
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,7 +32,7 @@ app = FastAPI(
 # Register routers AFTER app is created
 app.include_router(auth_router)
 app.include_router(search_router)      #Module 2 (search + /subscription/me)
-
+app.include_router(subscription_router) #module  3()
 @app.get("/")
 async def home():
     return {"message": "VibeLink Backend Running Successfully"}
