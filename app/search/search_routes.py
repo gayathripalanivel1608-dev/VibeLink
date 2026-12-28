@@ -9,6 +9,7 @@ from .interest_filters import search_by_interests
 from .location_search import search_by_location
 from .name_search import search_users_by_name
 from .premium_search import search_premium_users
+from .recommendations import get_user_recommendations
 from .search_constants import (
     ALLOWED_INTERESTS,
     PREMIUM,
@@ -19,12 +20,13 @@ from .search_constants import (
 from .search_schemas import (
     InterestOptionsResponse,
     PremiumSearchResponse,
+    RecommendationResponse,
     SearchResponse,
     check_location_or_coordinates,
     clean_interest_filter,
     clean_name,
     resolve_page_size,
-    error_422
+    error_422,
 )
 
 router = APIRouter(tags=["Search"])
@@ -75,7 +77,7 @@ async def location_search(
 ):
     if "interests" in request.query_params:
         raise error_422(MSG_COMBINED_NOT_ALLOWED)
-    
+
     location, latitude, longitude = check_location_or_coordinates(
         location, latitude, longitude, required=True
     )
@@ -102,7 +104,7 @@ async def interest_search(
 ):
     if any(key in request.query_params for key in ("location", "latitude", "longitude")):
         raise error_422(MSG_COMBINED_NOT_ALLOWED)
-    
+
     interests = clean_interest_filter(
         interests, user.subscription, required=True
     )
@@ -172,3 +174,11 @@ async def name_search(
         page_size=page_size,
         premium=True,
     )
+
+
+@router.get("/search/recommendations", response_model=RecommendationResponse)
+async def user_recommendations(
+    user: models.User = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_user_recommendations(db=db, current_user=user)
