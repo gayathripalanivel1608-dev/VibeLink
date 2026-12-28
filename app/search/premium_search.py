@@ -77,7 +77,6 @@ async def search_premium_users(
     )
     current_interests = normalize_interests(current_result.scalar_one_or_none())
 
-    compare_with = set(selected_interests) or current_interests
 
     items = []
     for user in users:
@@ -89,7 +88,7 @@ async def search_premium_users(
                 location=user.location,
                 interests=user_interests,
                 shared_interests=sorted(
-                    compare_with & normalize_interests(user_interests)
+                    current_interests & normalize_interests(user_interests)
                 ),
             )
         )
