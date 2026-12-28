@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from .search_constants import (
     PREMIUM,
     MSG_PREMIUM_ONLY,
     MSG_PROFILE_NOT_FOUND,
+    MSG_COMBINED_NOT_ALLOWED,
 )
 from .search_schemas import (
     InterestOptionsResponse,
@@ -23,6 +24,7 @@ from .search_schemas import (
     clean_interest_filter,
     clean_name,
     resolve_page_size,
+    error_422
 )
 
 router = APIRouter(tags=["Search"])
@@ -62,6 +64,7 @@ async def get_interest_options():
 
 @router.get("/search/users/location", response_model=SearchResponse)
 async def location_search(
+    request: Request,
     location: str | None = Query(default=None),
     latitude: float | None = Query(default=None),
     longitude: float | None = Query(default=None),
@@ -70,6 +73,9 @@ async def location_search(
     user: models.User = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
+    if "interests" in request.query_params:
+        raise error_422(MSG_COMBINED_NOT_ALLOWED)
+    
     location, latitude, longitude = check_location_or_coordinates(
         location, latitude, longitude, required=True
     )
@@ -87,12 +93,16 @@ async def location_search(
 
 @router.get("/search/users/interests", response_model=SearchResponse)
 async def interest_search(
+    request: Request,
     interests: list[str] | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int | None = Query(default=None),
     user: models.User = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
+    if any(key in request.query_params for key in ("location", "latitude", "longitude")):
+        raise error_422(MSG_COMBINED_NOT_ALLOWED)
+    
     interests = clean_interest_filter(
         interests, user.subscription, required=True
     )
