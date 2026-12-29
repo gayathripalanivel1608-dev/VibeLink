@@ -9,9 +9,13 @@ from .interest_filters import search_by_interests
 from .location_search import search_by_location
 from .name_search import search_users_by_name
 from .premium_search import search_premium_users
+from .recommendations import get_recommendations
 from .search_constants import (
     ALLOWED_INTERESTS,
     PREMIUM,
+    RECOMMENDATION_DEFAULT_LIMIT,
+    RECOMMENDATION_MAX_LIMIT,
+    RECOMMENDATION_MIN_LIMIT,
     MSG_PREMIUM_ONLY,
     MSG_PROFILE_NOT_FOUND,
     MSG_COMBINED_NOT_ALLOWED,
@@ -19,6 +23,7 @@ from .search_constants import (
 from .search_schemas import (
     InterestOptionsResponse,
     PremiumSearchResponse,
+    RecommendationResponse,
     SearchResponse,
     check_location_or_coordinates,
     clean_interest_filter,
@@ -171,4 +176,19 @@ async def name_search(
         page=page,
         page_size=page_size,
         premium=True,
+    )
+@router.get("/search/recommendations", response_model=RecommendationResponse)
+async def recommend_users(
+    limit: int = Query(
+        default=RECOMMENDATION_DEFAULT_LIMIT,
+        ge=RECOMMENDATION_MIN_LIMIT,
+        le=RECOMMENDATION_MAX_LIMIT,
+    ),
+    user: models.User = Depends(require_premium),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_recommendations(
+        db=db,
+        current_user=user,
+        limit=limit,
     )
