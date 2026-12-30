@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func,select #use the database query like func(lowercase) ,select
+from sqlalchemy import Numeric,cast,func, select #use the database query like func(lowercase) ,select
 from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from .search_schemas import ( #import from other file
@@ -90,10 +90,23 @@ async def search_by_location(
             )
         )
 
-    else:
-         query = query.where(
-            models.User.latitude == latitude,
-            models.User.longitude == longitude,
+    elif latitude is not None and longitude is not None:
+
+        query = query.where(
+            models.User.latitude.is_not(None),
+            models.User.longitude.is_not(None),
+
+            func.round(
+                cast(models.User.latitude, Numeric), 2
+                ) == func.round(
+                cast(latitude, Numeric), 2
+                ),
+
+            func.round(
+                cast(models.User.longitude, Numeric), 2
+                ) == func.round(
+                cast(longitude, Numeric), 2
+                 ),
         )
 
     return await paginate_users(
